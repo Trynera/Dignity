@@ -86,7 +86,11 @@ main :: proc() {
 
 	start = time.now()
 
-	type_check_tree(&type_context)
+	type_check_status := type_check_tree(&type_context)
+	if type_check_status != .SUCCESS {
+		fmt.eprintfln("{}\n\n{}\n", parser_context.symbols^, parser_context.tokens^)
+		fmt.eprintln(parser_context.tree_nodes[:])
+	}
 
 	fmt.printfln("Type Checking: {}", time.since(start))
 	total_time += time.since(start)

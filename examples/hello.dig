@@ -7,5 +7,5 @@ hello :: () {
 	// hmm := 2.0 + (3.0 + CONST_PI) * testing;
 
 	// TODO: Make this ERROR because it doesn't fit the Type
-	hmm = "Test";
+	// hmm = "Test";
 }

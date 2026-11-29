@@ -55,9 +55,19 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 	case:
 		break
 	case .PROGRAM ..= .BLOCK:
-		lhs_type = { .AUTO, 0 }
+		for child_index in current_node.children {
+			_, status := type_check_node(self, &self.tree_nodes[child_index])
+
+			if status != .SUCCESS {
+				fmt.println("Bruh")
+			}
+		}
+
+		return lhs_type, .SUCCESS
 	case .FUNCTION:
 		lhs_type = { .FN, 0 }
+
+		_, status := type_check_node(self, &self.tree_nodes[current_node.children[1]])
 
 		return lhs_type, .SUCCESS
 	case .DEFINE_CONST ..= .DEFINE:
@@ -76,6 +86,10 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 		identifier_index := self.tree_nodes[current_node.children[0]].data
 
 		lhs_type = self.variables[identifier_index]
+	case .NEGATIVE:
+		value_node := &self.tree_nodes[current_node.children[0]]
+
+		return type_check_node(self, value_node)
 	case .IDENTIFIER:
 		ok: bool
 		lhs_type, ok = self.variables[current_node.data]
@@ -85,7 +99,7 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 		if !ok {
 			fmt.println("Variable not found!")
 
-			return lhs_type, .UNKNOWN_TYPE
+			return { .UNKNOWN, 0 }, .UNKNOWN_TYPE
 		}
 
 		return lhs_type, .SUCCESS
@@ -106,6 +120,7 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 		}
 
 		if checked_type.type != lhs_type.type && lhs_type.type != .AUTO {
+			fmt.printfln("{}", current_node^)
 			fmt.printfln("Type Mismatch! {} {}", lhs_type.type, checked_type.type)
 
 			return lhs_type, .TYPE_MISMATCH
