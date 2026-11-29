@@ -1,10 +1,10 @@
 package main
 
-import "core:time"
-import "core:fmt"
-import "core:mem"
 import "core:os"
 import "core:io"
+import "core:fmt"
+import "core:mem"
+import "core:time"
 
 main :: proc() {
 	when ODIN_DEBUG {
@@ -79,6 +79,16 @@ main :: proc() {
 	}
 
 	fmt.printfln("Parsing: {}", time.since(start))
+	total_time += time.since(start)
+
+	type_context := create_type_context(&parser_context)
+	defer destroy_type_context(&type_context)
+
+	start = time.now()
+
+	type_check_tree(&type_context)
+
+	fmt.printfln("Type Checking: {}", time.since(start))
 	total_time += time.since(start)
 
 	ir_generator_context := create_ir_generator_context(&parser_context)

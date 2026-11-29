@@ -1,28 +1,36 @@
 package main
 
+import "core:fmt"
+
 TypeContext :: struct {
-	variables:  map[uint]IdentifierType,
+	variables:  map[uint]TypeID,
 	symbols:    ^SymbolTable,
 	tree_nodes: ^[dynamic]ASTNode,
 }
 
 create_type_context :: proc(parser_context: ^ParserContext) -> TypeContext {
 	type_context := TypeContext{}
-	type_context.variables = make(map[uint]IdentifierType)
+	type_context.variables = make(map[uint]TypeID)
 	type_context.symbols = parser_context.symbols
 	type_context.tree_nodes = &parser_context.tree_nodes
 
 	return type_context
 }
 
+destroy_type_context :: proc(self: ^TypeContext) {
+	delete(self.variables)
+}
+
 CoreType :: enum {
 	NUM,
 	TXT,
 	STR,
+	FN,
+	AUTO,
 	UNKNOWN,
 }
 
-IdentifierType :: struct {
+TypeID :: struct {
 	type: CoreType,
 	data: uint,
 }
@@ -34,37 +42,92 @@ TypeStatus :: enum {
 }
 
 type_check_tree :: proc(self: ^TypeContext) -> TypeStatus {
-	return type_check_node(self, &self.tree_nodes[0])
+	_, ok := type_check_node(self, &self.tree_nodes[0])
+	return ok
 }
 
-type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> TypeStatus {
+type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, TypeStatus) {
+	lhs_type := TypeID { .UNKNOWN, 0 }
+
+	fmt.printfln("{}", current_node^);
+
 	#partial switch current_node.type {
-	case .PROGRAM ..= .BLOCK:
-		break
 	case:
 		break
-	case .DEFINE_SET:
-		fallthrough
-	case .DEFINE:
+	case .PROGRAM ..= .BLOCK:
+		lhs_type = { .AUTO, 0 }
+	case .FUNCTION:
+		lhs_type = { .FN, 0 }
+
+		return lhs_type, .SUCCESS
+	case .DEFINE_CONST ..= .DEFINE:
 		identifier_index := self.tree_nodes[current_node.children[0]].data
 		type_identifier := get_symbol(self.symbols, current_node.data)
 
 		self.variables[identifier_index] = {
 			string_to_core_type(type_identifier),
-			NO_SYMBOL_INDEX
+			NO_SYMBOL_INDEX,
 		}
+
+		if current_node.type == .DEFINE do break
 
 		fallthrough
 	case .SET:
 		identifier_index := self.tree_nodes[current_node.children[0]].data
-		variable_type := self.variables[identifier_index]
+
+		lhs_type = self.variables[identifier_index]
+	case .IDENTIFIER:
+		ok: bool
+		lhs_type, ok = self.variables[current_node.data]
+
+		fmt.println(get_symbol(self.symbols, current_node.data))
+
+		if !ok {
+			fmt.println("Variable not found!")
+
+			return lhs_type, .UNKNOWN_TYPE
+		}
+
+		return lhs_type, .SUCCESS
+	case .CONSTANT:
+		value := get_symbol(self.symbols, current_node.data)
+		lhs_type = { constant_to_core_type(value[0]), 0 }
+
+		return lhs_type, .SUCCESS
 	}
 
 	for child_index in current_node.children {
-		type_check_node(self, &self.tree_nodes[child_index]) or_return
+		checked_type, status := type_check_node(self, &self.tree_nodes[child_index])
+
+		if status != .SUCCESS {
+			fmt.println("Oh no, something went wrong!")
+
+			return lhs_type, status
+		}
+
+		if checked_type.type != lhs_type.type && lhs_type.type != .AUTO {
+			fmt.printfln("Type Mismatch! {} {}", lhs_type.type, checked_type.type)
+
+			return lhs_type, .TYPE_MISMATCH
+		}
+
+		if lhs_type.type == .AUTO {
+			lhs_type.type = checked_type.type
+		}
 	}
 
-	return .SUCCESS
+	return lhs_type, .SUCCESS
+}
+
+constant_to_core_type :: proc(c: u8) -> CoreType {
+	switch c {
+	case:
+		return .NUM
+	case '"':
+		return .STR
+	case 's':
+		return .TXT
+	}
 }
 
 string_to_core_type :: proc(s: string) -> CoreType {
@@ -75,6 +138,8 @@ string_to_core_type :: proc(s: string) -> CoreType {
 		return .TXT
 	case "str":
 		return .STR
+	case "auto":
+		return .AUTO
 	}
 
 	return .UNKNOWN

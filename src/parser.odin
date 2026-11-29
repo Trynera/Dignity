@@ -119,9 +119,6 @@ parse_tlstmt :: proc(self: ^ParserContext, token_index: ^int) -> ParserStatus {
 
 	type_identifier := "auto"
 	type_data := current_token.symbol_index
-	define_node := create_node(current_token.type == .COLON ? .DEFINE_CONST : .DEFINE,
-							   type_data, {len(self.tree_nodes) - 1})
-
 	if type_data != NO_SYMBOL_INDEX {
 		type_identifier = get_symbol(self.symbols, type_data)
 
@@ -129,11 +126,18 @@ parse_tlstmt :: proc(self: ^ParserContext, token_index: ^int) -> ParserStatus {
 		current_token = &self.tokens[token_index^]
 
 		if current_token.type == .SEMICOLON {
+			define_node := create_node(current_token.type == .COLON ? .DEFINE_CONST : .DEFINE,
+							   type_data, {len(self.tree_nodes) - 1})
 			append(&self.tree_nodes, define_node)
 
 			return .SUCCESS
 		}
+	} else {
+		type_data = append_symbol(self.symbols, type_identifier)
 	}
+
+	define_node := create_node(current_token.type == .COLON ? .DEFINE_CONST : .DEFINE,
+							   type_data, {len(self.tree_nodes) - 1})
 
 	token_index^ += 1
 	parse_expr(self, token_index) or_return
@@ -218,7 +222,7 @@ parse_stmt :: proc(self: ^ParserContext, token_index: ^int) -> ParserStatus {
 		token_index^ += 1
 		current_token = &self.tokens[token_index^]
 	} else {
-		append_symbol(self.symbols, type_identifier)
+		type_data = append_symbol(self.symbols, type_identifier)
 	}
 
 	define_node := create_node(current_token.type == .COLON ? .DEFINE_CONST : .DEFINE_SET,

@@ -1,7 +1,7 @@
 package main
 
-import "core:fmt"
 import "core:os"
+import "core:fmt"
 import "core:strings"
 import "core:unicode"
 import "core:unicode/utf8"
