@@ -73,10 +73,11 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 	case .DEFINE_CONST ..= .DEFINE:
 		identifier_index := self.tree_nodes[current_node.children[0]].data
 		type_identifier := get_symbol(self.symbols, current_node.data)
+		defined_type := string_to_core_type(type_identifier)
 
 		self.variables[identifier_index] = {
-			string_to_core_type(type_identifier),
-			NO_SYMBOL_INDEX,
+			defined_type,
+			defined_type != .AUTO ? NO_SYMBOL_INDEX : identifier_index,
 		}
 
 		if current_node.type == .DEFINE do break
@@ -86,6 +87,8 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 		identifier_index := self.tree_nodes[current_node.children[0]].data
 
 		lhs_type = self.variables[identifier_index]
+	case .OPERATOR:
+		lhs_type = { .AUTO, NO_SYMBOL_INDEX }
 	case .NEGATIVE:
 		value_node := &self.tree_nodes[current_node.children[0]]
 
@@ -128,6 +131,10 @@ type_check_node :: proc(self: ^TypeContext, current_node: ^ASTNode) -> (TypeID, 
 
 		if lhs_type.type == .AUTO {
 			lhs_type.type = checked_type.type
+
+			if lhs_type.data != NO_SYMBOL_INDEX {
+				self.variables[lhs_type.data] = lhs_type
+			}
 		}
 	}
 

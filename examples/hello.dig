@@ -4,8 +4,8 @@ CONST_PI :: 3.141;
 
 hello :: () {
 	testing := -3;
-	// hmm := 2.0 + (3.0 + CONST_PI) * testing;
+	hmm := 2.0 + (3.0 + CONST_PI) * testing;
 
-	// TODO: Make this ERROR because it doesn't fit the Type
+	// Done: Make this ERROR because it doesn't fit the Type
 	// hmm = "Test";
 }
